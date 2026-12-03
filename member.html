@@ -296,7 +296,7 @@ function renderForm(){
       <input id="regPin" type="password" maxlength="4" placeholder="••••">
       <button class="btn-primary" onclick="doRegister()">สมัครสมาชิก 🎉</button>
       <p style="font-size:12px;color:#a3134f;text-align:center;margin-top:10px;opacity:.8;">
-        สมัครวันนี้ รับคูปองส่วนลดค่าส่ง 50% สำหรับออเดอร์แรกทันที
+        สมัครฟรี สะสมแต้ม ซื้อครบ 20 ครั้ง รับคูปองลดค่าส่ง 50%
       </p>
     `;
   }
@@ -337,7 +337,7 @@ async function doRegister(){
     localStorage.setItem("pd_memberAddress", result.address || "");
     localStorage.setItem("pd_memberLat", result.lat || "");
     localStorage.setItem("pd_memberLng", result.lng || "");
-    alert("สมัครสมาชิกสำเร็จ 🎉 รับคูปองส่วนลดค่าส่ง 50% สำหรับออเดอร์แรกแล้ว!");
+    alert("สมัครสมาชิกสำเร็จ 🎉 สั่งครบ 20 ครั้ง รับคูปองลดค่าส่ง 50%");
     renderDashboard(result.name, result.phone);
   } catch(error){
     alert("สมัครสมาชิกไม่สำเร็จ: " + error.message);
@@ -440,7 +440,7 @@ async function loadOrderHistory(phone){
   try {
     const orders = await apiGet('getMemberOrderHistory', { phone: phone });
     if(!orders || orders.length === 0){
-      box.innerHTML = '<div class="empty-state">ยังไม่มีประวัติการสั่งซื้อ<br>เริ่มสั่งครั้งแรกเพื่อรับส่วนลดค่าส่ง 50% ได้เลย!</div>';
+      box.innerHTML = '<div class="empty-state">ยังไม่มีประวัติการสั่งซื้อ<br>สั่งครบ 20 ครั้ง รับคูปองลดค่าส่ง 50% ได้เลย!</div>';
       return;
     }
 
