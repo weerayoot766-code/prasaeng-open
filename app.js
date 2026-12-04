@@ -2486,7 +2486,7 @@ function renderMemberForms(tab){
   if(tab === "login"){
     document.getElementById("memberFormBox").innerHTML = `
       <input id="loginPhone" placeholder="เบอร์โทร"><br><br>
-      <input id="loginPin" type="text" placeholder="PIN 4 หลัก"><br><br>
+      <input id="loginPin" type="text" autocapitalize="off" autocorrect="off" placeholder="PIN / รหัสผ่าน"><br><br>
       <button onclick="memberLogin()" style="background:#2ecc71;">เข้าสู่ระบบ</button>
     `;
   } else {
@@ -2494,7 +2494,7 @@ function renderMemberForms(tab){
       <input id="registerName" placeholder="ชื่อของคุณ"><br><br>
       <input id="registerPhone" placeholder="เบอร์โทร"><br><br>
       <input id="registerAddress" placeholder="ที่อยู่ เช่น 99/1 ม.2 ต.พระแสง"><br><br>
-      <input id="registerPin" type="text" placeholder="ตั้ง PIN 4 หลัก"><br><br>
+      <input id="registerPin" type="text" autocapitalize="off" autocorrect="off" placeholder="ตั้ง PIN / รหัสผ่าน (ตัวเลขหรือตัวอักษร)"><br><br>
       <div style="background:#f3edff;border:1.5px solid #c9b3f5;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.6;margin-bottom:8px;text-align:left;">
         <b>📌 วิธีปักหมุด (ทำแค่อย่างใดอย่างหนึ่ง)</b><br>
         <b>ข้อ 1:</b> กดปุ่ม <b>"📍 ปักหมุดที่อยู่"</b> ถ้าขึ้น <b>✅ ปักหมุดแล้ว</b> = เสร็จแล้ว <u>ไม่ต้องทำข้อ 2</u><br>
