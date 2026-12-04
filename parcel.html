@@ -370,9 +370,13 @@ function goHome(){
 }
 
 /* ---------- เรทราคาตามระยะทาง (แก้ตรงนี้ที่เดียว) ---------- */
+// ค่าส่งของ = เรทเดียวกับส่งอาหาร คิดต่อออเดอร์ (ไม่คูณจำนวนลัง)
+//   0–4.9 กม. = 40 · 5–9.9 = 60 · 10–12 = 80 · 12–15 = 100 · เกิน 15 กม. = สั่งผ่านแอพไม่ได้
 const DISTANCE_TIERS = [
-  { max: 5,  price: 40, label: "0-5 กม." },
-  { max: 15, price: 60, label: "5-15 กม." }
+  { max: 5,  price: 40,  label: "0-5 กม." },
+  { max: 10, price: 60,  label: "5-10 กม." },
+  { max: 12, price: 80,  label: "10-12 กม." },
+  { max: 15, price: 100, label: "12-15 กม." }
 ];
 const promptPayId = "0932945790"; // 🆕 เบอร์พร้อมเพย์รับเงินค่าบริการรับ-ส่งของ (แก้ได้ตามจริง)
 const shopPhoneForContact = "0932945790"; // เบอร์ร้านให้ลูกค้าติดต่อกรณีเกินระยะบริการ
@@ -404,9 +408,11 @@ function getDistanceKm(){
 }
 
 function getDistanceTier(distanceKm){
-  for(let i = 0; i < DISTANCE_TIERS.length; i++){
-    if(distanceKm <= DISTANCE_TIERS[i].max) return DISTANCE_TIERS[i];
-  }
+  // ตัดช่วงเหมือนส่งอาหาร: ต่ำกว่า 5 และ 10 กม. (ไม่รวมขอบ) แต่ 12 และ 15 รวมขอบ
+  if(distanceKm < 5)  return DISTANCE_TIERS[0];
+  if(distanceKm < 10) return DISTANCE_TIERS[1];
+  if(distanceKm <= 12) return DISTANCE_TIERS[2];
+  if(distanceKm <= 15) return DISTANCE_TIERS[3];
   return null; // เกินระยะบริการ (>15 กม.)
 }
 
@@ -465,7 +471,7 @@ function render(){
     </div>
 
     <div class="rate-note">
-      💰 <b>อัตราค่าบริการ:</b> คิดตามระยะทางจริงระหว่างต้นทาง-ปลายทาง — 0-5 กม. ลังละ 40 บาท, 5-15 กม. ลังละ 60 บาท (ปักหมุดทั้งสองจุดให้ครบ ระบบจะคำนวณระยะทางและราคาให้อัตโนมัติ)
+      💰 <b>อัตราค่าบริการ:</b> คิดตามระยะทางจริงระหว่างต้นทาง-ปลายทาง — ต่ำกว่า 5 กม. 40 บาท, 5-10 กม. 60 บาท, 10-12 กม. 80 บาท, 12-15 กม. 100 บาท (คิดต่อออเดอร์ ไม่ว่าจะกี่ลัง) (ปักหมุดทั้งสองจุดให้ครบ ระบบจะคำนวณระยะทางและราคาให้อัตโนมัติ)
     </div>
 
     <div class="card">
@@ -526,7 +532,7 @@ function renderDistanceCard(){
   if(!tier){
     return '<div class="distance-card warn">⚠️ ระยะทางประมาณ ' + distanceKm.toFixed(2) + ' กม. — เกินระยะบริการมาตรฐาน (>15 กม.)<br>กรุณาโทรติดต่อร้านโดยตรงที่ ' + shopPhoneForContact + '</div>';
   }
-  return '<div class="distance-card">📏 ระยะทางประมาณ ' + distanceKm.toFixed(2) + ' กม. → เรท ' + tier.label + ' (' + tier.price + ' บาท/ลัง)</div>';
+  return '<div class="distance-card">📏 ระยะทางประมาณ ' + distanceKm.toFixed(2) + ' กม. → เรท ' + tier.label + ' (' + tier.price + ' บาท/ออเดอร์ ไม่คิดตามจำนวนลัง)</div>';
 }
 
 function renderPriceSummary(){
@@ -544,11 +550,11 @@ function renderPriceSummary(){
     `;
   }
 
-  const total = tier.price * boxes;
+  const total = tier.price; // ต่อออเดอร์
   return `
     <div class="price-card">
       <div class="card-title" style="color:#7a5a12;">🧾 สรุปค่าบริการ</div>
-      <div class="price-row"><span>${tier.label} × ${boxes} ลัง (${tier.price} บาท/ลัง)</span><span>${total.toLocaleString()} บาท</span></div>
+      <div class="price-row"><span>ค่าบริการ ${tier.label} (${boxes} ลัง · คิดต่อออเดอร์)</span><span>${total.toLocaleString()} บาท</span></div>
       <div class="price-total-row"><span>รวมทั้งหมด</span><span>${total.toLocaleString()} ฿</span></div>
     </div>
   `;
@@ -803,7 +809,7 @@ function confirmParcelOrder(){
   const distanceKm = getDistanceKm();
   const tier = getDistanceTier(distanceKm);
   const boxes = totalBoxQty();
-  const total = tier.price * boxes;
+  const total = tier.price; // ต่อออเดอร์ ไม่คูณจำนวนลัง
 
   pendingParcelOrder = {
     senderName, senderPhone, originAddress,
