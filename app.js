@@ -828,6 +828,20 @@ const CATEGORY_TABS_SHOPS = ["รับหิ้วเซเว่น"];
 const SEVEN_CAT_ORDER = ["ข้าวกล่อง/อาหารพร้อมทาน","แซนด์วิช/เบเกอรี่","ขนมปัง","ของทอด/ไส้กรอก/เคาน์เตอร์ร้อน","บะหมี่/โจ๊ก/อาหารสำเร็จรูป","อาหารสำเร็จรูป","อาหารแห้ง","เครื่องปรุง","ขนมขบเคี้ยว","ช็อกโกแลต/ลูกอม/หมากฝรั่ง","ไอศกรีม","อาหารแช่แข็ง","นม/โยเกิร์ต","น้ำอัดลม/น้ำหวาน","น้ำดื่ม/น้ำแร่","ชา/กาแฟ/เครื่องดื่มชูกำลัง","เครื่องดื่มชงสด","ไข่/ของสด","ของใช้ส่วนตัว (สบู่ แชมพู ยาสีฟัน)","ผลิตภัณฑ์ซักล้าง/ทำความสะอาด","ทิชชู/ผ้าอนามัย/ผ้าอ้อม","ยาสามัญประจำบ้าน/สุขภาพ","เครื่องสำอาง/ความงาม","ของใช้เด็ก","อาหารสัตว์เลี้ยง","เครื่องเขียน/อุปกรณ์สำนักงาน","อุปกรณ์ไอที/ถ่านไฟฉาย/สายชาร์จ","ของใช้ในบ้าน","อื่นๆ"];
 
 const SEVEN_CAT_ICON = ["🍱","🥪","🍞","🌭","🍜","🥫","🍚","🧂","🍿","🍫","🍦","🧊","🥛","🥤","💧","🧃","☕","🥚","🧴","🧼","🧻","💊","💄","👶","🐶","✏️","🔌","🧰","🎁"];
+// 🆕 รวมหมวดเก่า/สะกดต่างกัน ให้ตรงกับหมวดมาตรฐานของเซเว่น (กันปุ่มซ้ำ/หมวดแปลกปน)
+const SEVEN_CAT_ALIAS = {
+  "อาหาร":"ข้าวกล่อง/อาหารพร้อมทาน","อาหารพร้อมทาน":"ข้าวกล่อง/อาหารพร้อมทาน","ข้าวกล่อง":"ข้าวกล่อง/อาหารพร้อมทาน",
+  "เครื่องดื่ม":"น้ำอัดลม/น้ำหวาน","ขนม":"ขนมขบเคี้ยว","ยาและสุขภาพ":"ยาสามัญประจำบ้าน/สุขภาพ",
+  "อาหารสด":"ไข่/ของสด","ไข่ไก่":"ไข่/ของสด","ไข่":"ไข่/ของสด",
+  "อุปกรณ์ไอที":"อุปกรณ์ไอที/ถ่านไฟฉาย/สายชาร์จ","เครื่องสำอาง":"เครื่องสำอาง/ความงาม"
+};
+function sevenCatNorm_(c, shopName){
+  const raw = String(c || "").replace(/[\u200b-\u200d\ufeff]/g, "").replace(/\s+/g, " ").trim();
+  if(!/เซเว่น|7[\s-]?eleven/i.test(String(shopName || ""))){ return raw; }
+  const key = raw.replace(/\s+/g, "");
+  for(let i = 0; i < SEVEN_CAT_ORDER.length; i++){ if(SEVEN_CAT_ORDER[i].replace(/\s+/g, "") === key){ return SEVEN_CAT_ORDER[i]; } }
+  return SEVEN_CAT_ALIAS[key] || raw;
+}
 window.filterShopCategory_ = function(cat){
   document.querySelectorAll("#productList .cat-chip").forEach(function(b){
     const on = b.getAttribute("data-cat") === cat;
@@ -882,7 +896,7 @@ function showProductsByShop(shopName, isRestore){
   if(CATEGORY_TABS_SHOPS.indexOf(shopName) >= 0){ // 🆕 ปุ่มแยกหมวดในร้าน
     const cats = [];
     window.productsData.forEach(function(p){
-      if(String(p.shop || "") === shopName){ const c = String(p.category || "").trim(); if(c && cats.indexOf(c) < 0){ cats.push(c); } }
+      if(String(p.shop || "") === shopName){ const c = sevenCatNorm_(p.category, shopName); if(c && cats.indexOf(c) < 0){ cats.push(c); } }
     });
     cats.sort(function(a, b){
       const ia = SEVEN_CAT_ORDER.indexOf(a), ib = SEVEN_CAT_ORDER.indexOf(b);
@@ -890,14 +904,14 @@ function showProductsByShop(shopName, isRestore){
     });
     const isSeven = /เซเว่น|7[\s-]?eleven/i.test(shopName);
     if(isSeven){
-      // 🆕 ร้านเซเว่น: โชว์ปุ่มครบทุกหมวดแบบในเซเว่น (หมวดที่ยังไม่มีสินค้าจะจาง) + หมวดเก่าที่มีสินค้าต่อท้าย เรียงเป็น 2 แถว ปัดซ้ายขวาได้
+      // 🆕 ร้านเซเว่น: ปุ่มหมวดแถวเดียว เลื่อนซ้าย-ขวา (โชว์เฉพาะหมวดที่มีสินค้า) + หมวดเก่าที่มีสินค้าต่อท้าย เรียงเป็น 2 แถว ปัดซ้ายขวาได้
       const extra = cats.filter(function(c){ return SEVEN_CAT_ORDER.indexOf(c) < 0; });
       const has = {}; cats.forEach(function(c){ has[c] = true; });
-      html += '<div class="cat-chips" style="display:grid;grid-template-rows:repeat(2,auto);grid-auto-flow:column;grid-auto-columns:max-content;justify-items:start;gap:8px;overflow-x:auto;">' +
+      html += '<div class="cat-chips" style="display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;scrollbar-width:thin;">' +
         '<button type="button" class="cat-chip active" data-cat="" onclick="filterShopCategory_(\'\')">ทั้งหมด</button>';
-      SEVEN_CAT_ORDER.concat(extra).forEach(function(c, i){
-        const icon = SEVEN_CAT_ICON[i] ? SEVEN_CAT_ICON[i] + " " : "";
-        html += '<button type="button" class="cat-chip" data-cat="' + escapeHtml(c) + '"' + (has[c] ? '' : ' style="opacity:.5"') + ' onclick="filterShopCategory_(this.getAttribute(\'data-cat\'))">' + icon + escapeHtml(c) + '</button>';
+      SEVEN_CAT_ORDER.concat(extra).forEach(function(c){
+        if(!has[c]){ return; } // แถวเดียว: โชว์เฉพาะหมวดที่มีสินค้า ไม่ให้ยาวเกินจำเป็น
+        html += '<button type="button" class="cat-chip" data-cat="' + escapeHtml(c) + '" onclick="filterShopCategory_(this.getAttribute(\'data-cat\'))">' + escapeHtml(c) + '</button>';
       });
       html += '</div><div id="catEmptyMsg" style="display:none;margin:8px 4px;padding:12px;border-radius:12px;background:#fff3cd;color:#7a5b00;font-size:14px;"></div>';
     } else if(cats.length > 1){
@@ -918,7 +932,7 @@ function showProductsByShop(shopName, isRestore){
     const description = String(product.description || "");
     const inStock = product.inStock !== false; // 🆕 ค่าเริ่มต้น = มีสินค้า
 
-    html += '<div class="product-card' + (inStock ? '' : ' out-of-stock') + '" data-cat="' + escapeHtml(String(product.category || "").trim()) + '" onclick="' + (inStock ? "openQtyModal(" + index + ")" : "") + '">';
+    html += '<div class="product-card' + (inStock ? '' : ' out-of-stock') + '" data-cat="' + escapeHtml(sevenCatNorm_(product.category, product.shop)) + '" onclick="' + (inStock ? "openQtyModal(" + index + ")" : "") + '">';
     if(image !== ""){
       html += '<img class="product-img" src="' + escapeHtml(imgUrl_(image, 420)) + '">';
     }
