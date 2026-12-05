@@ -177,6 +177,20 @@ button{font-family:inherit}
   <div id="n-me" onclick="goPage('me')"><span>👤</span>ฉัน</div>
 </div>
 
+<!-- ===== บันทึกต้นทุน ===== -->
+<div id="expOv" class="ov hide">
+  <div class="ovtop"><button class="x" onclick="closeExp()">←</button><div><small>ต้นทุนของไรเดอร์</small><h2>เพิ่มต้นทุน</h2></div></div>
+  <div style="padding:14px">
+    <div style="font-weight:800;margin:4px 0 6px">ประเภท</div><div id="exCats" class="tabs" style="padding:0;flex-wrap:wrap"></div>
+    <div class="field" style="margin-top:12px"><label>📅 วันที่ (ย้อนหลังได้)</label><input id="exDate" type="date"></div>
+    <div class="field" style="margin-top:12px"><label>💵 ราคา (บาท)</label><input id="exAmt" type="text" inputmode="decimal" placeholder="เช่น 150"></div>
+    <div class="field" style="margin-top:12px"><label>⛽ ปั๊ม / ร้าน</label><input id="exPlace" type="text" maxlength="80" placeholder="เช่น ปตท., Shell, ร้านซ่อมลุงแดง"></div>
+    <div class="field" style="margin-top:12px"><label>📝 หมายเหตุ (ไม่ใส่ก็ได้)</label><input id="exNote" type="text" maxlength="200" placeholder="เช่น เติม 3 ลิตร"></div>
+    <div id="exErr" class="err hide" style="margin-top:12px"></div>
+    <button class="btn" id="exSave" onclick="saveExp()">💾 บันทึกต้นทุน</button>
+  </div>
+</div>
+
 <!-- ===== ถ่ายรูปยืนยันส่งของ ===== -->
 <div id="proofOv" class="ov hide">
   <div class="ovtop"><button class="x" onclick="closeProof()">←</button><div><small id="pvNo"></small><h2 id="pvShop">ยืนยันส่งของ</h2></div></div>
@@ -517,8 +531,17 @@ const todayStr = () => ymd(new Date());
 function addDays(s, n){ const [y, m, d] = s.split('-').map(Number); return ymd(new Date(y, m - 1, d + n)); }
 function rangeOf(r){ const t = todayStr();
   if(r === 'today') return [t, t]; if(r === 'yest'){ const y = addDays(t, -1); return [y, y]; }
-  if(r === '7d') return [addDays(t, -6), t]; if(r === 'month') return [t.slice(0, 8) + '01', t]; return ['', '']; }
-const RANGES = [['today','วันนี้'],['yest','เมื่อวาน'],['7d','7 วัน'],['month','เดือนนี้'],['all','ทั้งหมด']];
+  if(r === '7d') return [addDays(t, -6), t]; if(r === 'month') return [t.slice(0, 8) + '01', t];
+  if(r === 'lmonth'){ const [y, m] = t.split('-').map(Number); return monthBounds(ymd(new Date(y, m - 2, 1)).slice(0, 7)); }
+  if(/^m:\d{4}-\d{2}$/.test(r)) return monthBounds(r.slice(2));
+  return ['', '']; }
+function monthBounds(ym){ const [y, m] = ym.split('-').map(Number); return [ym + '-01', ymd(new Date(y, m, 0))]; }
+const isMonthRange = r => r === 'month' || r === 'lmonth' || /^m:/.test(r);
+const THMONTH = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+function monthOptions(){ const t = new Date(), out = [];
+  for(let i = 0; i < 12; i++){ const d = new Date(t.getFullYear(), t.getMonth() - i, 1); out.push(['m:' + ymd(d).slice(0, 7), THMONTH[d.getMonth()] + ' ' + (d.getFullYear() + 543)]); }
+  return out; }
+const RANGES = [['today','วันนี้'],['yest','เมื่อวาน'],['7d','7 วัน'],['month','เดือนนี้'],['lmonth','เดือนที่แล้ว'],['all','ทั้งหมด']];
 let INC = { range: 'today', loading: false, err: '' }, INC_CACHE = {}, ADM_TODAY = null;
 const netOf = o => Number(o.goods) + Number(o.ship) - Number(o.admin) - Number(o.sys);
 function sumRows(rows){
@@ -537,9 +560,22 @@ async function fetchRange(range, force){
   INC_CACHE[range] = { ts: Date.now(), rows };
   return rows;
 }
+/* ---------- 🧾 ต้นทุน ---------- */
+const EXP_CATS = [['เติมน้ำมัน','⛽'],['ซื้อเครื่องดื่ม/อาหารกินเอง','🥤'],['ค่าซ่อมรถ','🔧'],['อื่นๆ','📝']];
+const expIcon = c => (EXP_CATS.find(x => x[0] === c) || ['', '🧾'])[1];
+let EXP_CACHE = {}, EXP_ERR = '';
+async function fetchExpenses(range, force){
+  const c = EXP_CACHE[range];
+  if(!force && c && Date.now() - c.ts < 60000) return c.items;
+  const [from, to] = rangeOf(range);
+  const d = await call('riderListExpenses', { from, to });
+  EXP_CACHE[range] = { ts: Date.now(), items: d.items || [] };
+  return EXP_CACHE[range].items;
+}
 async function loadIncome(force){
   if(!CR) return;
   INC.loading = !INC_CACHE[INC.range] || force; INC.err = ''; if(PAGE === 'income') render();
+  EXP_ERR = ''; fetchExpenses(INC.range, force).then(() => { if(PAGE === 'income') render(); }).catch(e => { EXP_ERR = e.message || 'โหลดต้นทุนไม่สำเร็จ'; if(PAGE === 'income') render(); });
   try { await fetchRange(INC.range, force); }
   catch(e){ if(isAuthErr(e)){ showLogin('กรุณาเข้าสู่ระบบอีกครั้ง'); return; } INC.err = e.message === 'Failed to fetch' ? 'เชื่อมต่ออินเทอร์เน็ตไม่ได้' : e.message; }
   INC.loading = false; if(PAGE === 'income') render();
@@ -552,6 +588,8 @@ function setRange(r){ INC.range = r; loadIncome(false); }
 function incomeHtml(){
   const chips = '<div class="tabs" style="padding:14px 0 4px;flex-wrap:wrap">' + RANGES.map(x =>
     '<div class="tab ' + (INC.range === x[0] ? 'on' : '') + '" style="flex:1 1 30%;padding:10px 2px;font-size:16px" onclick="setRange(\'' + x[0] + '\')">' + x[1] + '</div>').join('') + '</div>';
+  const mopts = '<select onchange="if(this.value) setRange(this.value)" style="width:100%;margin-top:8px;padding:11px;border-radius:14px;border:2px solid var(--g2);background:#fff;font-size:17px;font-weight:800;font-family:inherit;color:var(--mut)"><option value="">📅 เลือกดูเป็นรายเดือน...</option>' +
+    monthOptions().map(x => '<option value="' + x[0] + '"' + (INC.range === x[0] ? ' selected' : '') + '>' + esc(x[1]) + '</option>').join('') + '</select>';
   const c = INC_CACHE[INC.range];
   let body = '';
   if(INC.err) body += '<div class="err" style="margin-top:12px">❌ ' + esc(INC.err) + ' <a href="#" onclick="loadIncome(true);return false" style="color:inherit;font-weight:800">ลองใหม่</a></div>';
@@ -577,7 +615,65 @@ function incomeHtml(){
           '<div class="money"><div class="m"><span>ค่าส่งสุทธิ</span><b>฿' + fmt(Number(o.ship) - Number(o.admin) - Number(o.sys)) + '</b></div><div class="m"><span>โอนคืนรวม</span><b>฿' + fmt(netOf(o)) + '</b></div></div></div>').join('');
     }
   }
-  return '<div class="list">' + chips + body + '<button class="btn w" onclick="loadIncome(true)">🔄 โหลดข้อมูลใหม่</button></div>';
+  return '<div class="list">' + chips + mopts + netHtml() + body + expHtml() + '<button class="btn w" onclick="loadIncome(true)">🔄 โหลดข้อมูลใหม่</button></div>';
+}
+
+function expSum(items){ const by = {}; let t = 0; items.forEach(x => { t += x.amount; by[x.category] = (by[x.category] || 0) + x.amount; }); return { t, by }; }
+/* กำไรสุทธิ = กำไรไรเดอร์ (ค่าส่ง − ค่าแอดมิน − ค่าระบบ) − ต้นทุน */
+function netHtml(){
+  const c = INC_CACHE[INC.range], e = EXP_CACHE[INC.range];
+  if(!c || !e) return '';
+  const r = sumRows(c.rows), x = expSum(e.items), net = r.profit - x.t;
+  const title = isMonthRange(INC.range) ? '📊 สรุปรายเดือน' : '📊 สรุปช่วงนี้';
+  const [f, t] = rangeOf(INC.range);
+  const note = INC.range === 'all' ? 'ทั้งหมด' : (f === t ? f : f + ' ถึง ' + t);
+  return '<div class="panel"><h3>' + title + '</h3><div class="line mu" style="margin:-4px 0 8px">' + esc(note) + '</div>' +
+    '<div class="kv"><span>กำไรไรเดอร์ (' + r.n + ' งาน)</span><b>' + fmt(r.profit) + ' ฿</b></div>' +
+    '<div class="kv" style="color:#D3556F"><span>ต้นทุนรวม (' + e.items.length + ' รายการ)</span><b>− ' + fmt(x.t) + ' ฿</b></div>' +
+    EXP_CATS.filter(k => x.by[k[0]]).map(k => '<div class="kv" style="color:var(--mut);font-size:16px"><span>└ ' + k[1] + ' ' + esc(k[0]) + '</span><span>' + fmt(x.by[k[0]]) + ' ฿</span></div>').join('') +
+    '<div class="earn" style="margin-top:10px;text-align:left;display:flex;justify-content:space-between;align-items:center"><span style="font-weight:800;color:var(--g7)">💵 กำไรสุทธิ<br><small style="font-weight:600;color:var(--mut)">หลังหักต้นทุน</small></span>' +
+    '<b style="color:' + (net < 0 ? '#D3556F' : 'var(--g7)') + '">' + (net < 0 ? '− ' : '') + fmt(Math.abs(net)) + ' ฿</b></div></div>';
+}
+function expHtml(){
+  const e = EXP_CACHE[INC.range];
+  let h = '<div class="panel"><h3>🧾 ต้นทุน' + (e ? ' · ' + e.items.length + ' รายการ' : '') + '</h3>';
+  if(EXP_ERR) h += '<div class="err">❌ ' + esc(EXP_ERR) + '</div>';
+  if(e && e.items.length){
+    h += e.items.map(x => '<div class="kv" style="align-items:center;gap:8px"><span style="flex:1;min-width:0"><b>' + expIcon(x.category) + ' ' + esc(x.category) + '</b><br><small style="color:var(--mut)">' +
+      esc(x.date) + (x.place ? ' · ' + esc(x.place) : '') + (x.note ? ' · ' + esc(x.note) : '') + '</small></span><b>' + fmt(x.amount) + ' ฿</b>' +
+      '<button onclick="delExpense(\'' + esc(x.id) + '\')" style="width:auto;border:0;background:#fde8ee;color:#D3556F;border-radius:10px;padding:8px 11px;font-size:16px;font-weight:800">ลบ</button></div>').join('');
+  } else if(e) h += '<div class="line mu" style="padding:6px 0">ยังไม่มีต้นทุนในช่วงนี้</div>';
+  else if(!EXP_ERR) h += '<div class="line mu" style="padding:6px 0">⏳ กำลังโหลด...</div>';
+  return h + '<button class="btn" onclick="openExp()">➕ เพิ่มต้นทุน</button></div>';
+}
+let EXP_CAT = EXP_CATS[0][0], EXP_BUSY = false;
+function openExp(){
+  const t = todayStr(); $('exDate').value = t; $('exDate').max = t; $('exAmt').value = ''; $('exPlace').value = ''; $('exNote').value = '';
+  EXP_CAT = EXP_CATS[0][0]; renderExpCats(); $('exErr').classList.add('hide'); $('expOv').classList.remove('hide');
+}
+function closeExp(){ $('expOv').classList.add('hide'); }
+function pickExpCat(c){ EXP_CAT = c; renderExpCats(); }
+function renderExpCats(){
+  $('exCats').innerHTML = EXP_CATS.map(k => '<div class="tab ' + (EXP_CAT === k[0] ? 'on' : '') + '" style="flex:1 1 45%;padding:12px 4px;font-size:16px" onclick="pickExpCat(\'' + esc(k[0]) + '\')">' + k[1] + ' ' + esc(k[0]) + '</div>').join('');
+}
+async function saveExp(){
+  if(EXP_BUSY) return;
+  const err = m => { const e = $('exErr'); e.textContent = '❌ ' + m; e.classList.remove('hide'); };
+  const date = $('exDate').value, amt = Number(String($('exAmt').value).replace(/,/g, ''));
+  if(!date) return err('เลือกวันที่ก่อน');
+  if(date > todayStr()) return err('เลือกวันที่ในอนาคตไม่ได้');
+  if(!isFinite(amt) || amt <= 0) return err('ใส่ราคาให้ถูกต้อง');
+  EXP_BUSY = true; const b = $('exSave'); b.disabled = true; b.textContent = '⏳ กำลังบันทึก...';
+  try {
+    await call('riderAddExpense', { date, category: EXP_CAT, amount: amt, place: $('exPlace').value.trim(), note: $('exNote').value.trim() });
+    EXP_CACHE = {}; closeExp(); toast('✅ บันทึกต้นทุนแล้ว'); loadIncome(true);
+  } catch(e){ if(isAuthErr(e)){ closeExp(); showLogin('กรุณาเข้าสู่ระบบอีกครั้ง'); } else err(e.message === 'Failed to fetch' ? 'เชื่อมต่ออินเทอร์เน็ตไม่ได้' : e.message); }
+  finally { EXP_BUSY = false; b.disabled = false; b.textContent = '💾 บันทึกต้นทุน'; }
+}
+async function delExpense(id){
+  if(!confirm('ลบรายการต้นทุนนี้ใช่ไหม?')) return;
+  try { await call('riderDeleteExpense', { id }); EXP_CACHE = {}; toast('ลบแล้ว'); loadIncome(true); }
+  catch(e){ toast('❌ ' + (e.message || 'ลบไม่สำเร็จ')); }
 }
 
 let INSTALL_EVT = null;
