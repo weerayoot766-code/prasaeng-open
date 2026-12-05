@@ -835,8 +835,23 @@ const SEVEN_CAT_ALIAS = {
   "อาหารสด":"ไข่/ของสด","ไข่ไก่":"ไข่/ของสด","ไข่":"ไข่/ของสด",
   "อุปกรณ์ไอที":"อุปกรณ์ไอที/ถ่านไฟฉาย/สายชาร์จ","เครื่องสำอาง":"เครื่องสำอาง/ความงาม"
 };
+// 🆕 ร้านขายยา: ชุดหมวดของตัวเอง (ดูจากหมวดร้านในชีต Stores ว่ามี "ร้านยา" หรือชื่อร้านมีคำว่าร้านยา/เภสัช)
+const PHARMA_CAT_ORDER = ["ยาสามัญประจำบ้าน","เครื่องสำอาง","เวชภัณฑ์ทางการแพทย์","อาหารเสริม","อาหารทางการแพทย์","ถุงยางอนามัย","ผลิตภัณฑ์เด็ก","ของใช้ผู้สูงอายุ","สมุนไพร"];
+const PHARMA_CAT_ALIAS = { "ยาและสุขภาพ":"ยาสามัญประจำบ้าน", "ยา":"ยาสามัญประจำบ้าน", "ยาสามัญ":"ยาสามัญประจำบ้าน", "ของใช้เด็ก":"ผลิตภัณฑ์เด็ก" };
+function isPharmaShop_(shopName){
+  const n = String(shopName || "");
+  if(/เซเว่น|7[\s-]?eleven/i.test(n)){ return false; }
+  const info = (window.storesData || []).find(function(s){ return s.name === n; });
+  if(info && /ร้านยา/.test(String(info.category || ""))){ return true; }
+  return /ร้านขายยา|ร้านยา|เภสัช|pharmacy|drug\s?store/i.test(n);
+}
 function sevenCatNorm_(c, shopName){
   const raw = String(c || "").replace(/[\u200b-\u200d\ufeff]/g, "").replace(/\s+/g, " ").trim();
+  if(isPharmaShop_(shopName)){
+    const k = raw.replace(/\s+/g, "");
+    for(let i = 0; i < PHARMA_CAT_ORDER.length; i++){ if(PHARMA_CAT_ORDER[i] === k){ return PHARMA_CAT_ORDER[i]; } }
+    return PHARMA_CAT_ALIAS[k] || raw;
+  }
   if(!/เซเว่น|7[\s-]?eleven/i.test(String(shopName || ""))){ return raw; }
   const key = raw.replace(/\s+/g, "");
   for(let i = 0; i < SEVEN_CAT_ORDER.length; i++){ if(SEVEN_CAT_ORDER[i].replace(/\s+/g, "") === key){ return SEVEN_CAT_ORDER[i]; } }
@@ -893,23 +908,25 @@ function showProductsByShop(shopName, isRestore){
       <div id="shopHoursBox">${shopHoursCardHtml_(shopName)}</div>
   `;
   const shopCanOrder = shopCanOrderNow_(shopName).canOrder;
-  if(CATEGORY_TABS_SHOPS.indexOf(shopName) >= 0){ // 🆕 ปุ่มแยกหมวดในร้าน
+  const isPharma = isPharmaShop_(shopName);
+  if(CATEGORY_TABS_SHOPS.indexOf(shopName) >= 0 || isPharma){ // 🆕 ปุ่มแยกหมวดในร้าน (เซเว่น + ร้านยา)
+    const ORDER = isPharma ? PHARMA_CAT_ORDER : SEVEN_CAT_ORDER;
     const cats = [];
     window.productsData.forEach(function(p){
       if(String(p.shop || "") === shopName){ const c = sevenCatNorm_(p.category, shopName); if(c && cats.indexOf(c) < 0){ cats.push(c); } }
     });
     cats.sort(function(a, b){
-      const ia = SEVEN_CAT_ORDER.indexOf(a), ib = SEVEN_CAT_ORDER.indexOf(b);
+      const ia = ORDER.indexOf(a), ib = ORDER.indexOf(b);
       return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
     });
-    const isSeven = /เซเว่น|7[\s-]?eleven/i.test(shopName);
+    const isSeven = true; // เซเว่น/ร้านยา ใช้แถวเดียวเลื่อนซ้าย-ขวา
     if(isSeven){
       // 🆕 ร้านเซเว่น: ปุ่มหมวดแถวเดียว เลื่อนซ้าย-ขวา (โชว์เฉพาะหมวดที่มีสินค้า) + หมวดเก่าที่มีสินค้าต่อท้าย เรียงเป็น 2 แถว ปัดซ้ายขวาได้
-      const extra = cats.filter(function(c){ return SEVEN_CAT_ORDER.indexOf(c) < 0; });
+      const extra = cats.filter(function(c){ return ORDER.indexOf(c) < 0; });
       const has = {}; cats.forEach(function(c){ has[c] = true; });
       html += '<div class="cat-chips" style="display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;scrollbar-width:thin;">' +
         '<button type="button" class="cat-chip active" data-cat="" onclick="filterShopCategory_(\'\')">ทั้งหมด</button>';
-      SEVEN_CAT_ORDER.concat(extra).forEach(function(c){
+      ORDER.concat(extra).forEach(function(c){
         if(!has[c]){ return; } // แถวเดียว: โชว์เฉพาะหมวดที่มีสินค้า ไม่ให้ยาวเกินจำเป็น
         html += '<button type="button" class="cat-chip" data-cat="' + escapeHtml(c) + '" onclick="filterShopCategory_(this.getAttribute(\'data-cat\'))">' + escapeHtml(c) + '</button>';
       });

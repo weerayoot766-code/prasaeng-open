@@ -85,12 +85,22 @@ const CATS_SEVEN = [
   ["💊","ยาสามัญประจำบ้าน/สุขภาพ"],["💄","เครื่องสำอาง/ความงาม"],["👶","ของใช้เด็ก"],["🐶","อาหารสัตว์เลี้ยง"],
   ["✏️","เครื่องเขียน/อุปกรณ์สำนักงาน"],["🔌","อุปกรณ์ไอที/ถ่านไฟฉาย/สายชาร์จ"],["🧰","ของใช้ในบ้าน"],["🎁","อื่นๆ"]
 ];
+const CATS_PHARMA = [
+  ["💊","ยาสามัญประจำบ้าน"],["💄","เครื่องสำอาง"],["🩺","เวชภัณฑ์ทางการแพทย์"],["🍊","อาหารเสริม"],["🥣","อาหารทางการแพทย์"],
+  ["🛡️","ถุงยางอนามัย"],["🍼","ผลิตภัณฑ์เด็ก"],["🦯","ของใช้ผู้สูงอายุ"],["🌿","สมุนไพร"]
+];
+let currentStoreCategory = ""; // หมวดร้านจากชีต Stores (คอลัมน์ D) — ถ้ามี "ร้านยา" จะได้ชุดหมวดของร้านขายยา
+function isPharmacyShop_(name){
+  if(isSevenShop_(name)){ return false; }
+  if(String(name || "") === currentStoreName && /ร้านยา/.test(currentStoreCategory)){ return true; }
+  return /ร้านขายยา|ร้านยา|เภสัช|pharmacy|drug\s?store/i.test(String(name || ""));
+}
 function isSevenShop_(name){ return /เซเว่น|7[\s-]?eleven/i.test(String(name || "")); }
 /** สร้างตัวเลือกหมวด (selected = ค่าปัจจุบัน — ถ้าเป็นหมวดเก่าที่ไม่อยู่ในลิสต์ จะเพิ่มให้เลือกคงไว้ได้) */
 function categoryOptionsHtml_(shopName, selected, withPlaceholder){
   let h = withPlaceholder ? '<option value="">-- เลือกหมวดสินค้า --</option>' : "";
   const seven = isSevenShop_(shopName);
-  const list = seven ? CATS_SEVEN : CATS_GENERAL.map(function(c){ return ["", c]; });
+  const list = seven ? CATS_SEVEN : (isPharmacyShop_(shopName) ? CATS_PHARMA : CATS_GENERAL.map(function(c){ return ["", c]; }));
   let found = false;
   list.forEach(function(it){
     const v = it[1], isSel = (selected && v === selected);
@@ -154,6 +164,7 @@ async function tryLogin(storeId, pin, isAutoLogin){
     currentStoreId = storeId;
     currentPin = pin;
     currentStoreName = result.storeName;
+    currentStoreCategory = String(result.category || "");
 
     localStorage.setItem("pd_shopStoreId", storeId);
     localStorage.setItem("pd_shopPin", pin);
