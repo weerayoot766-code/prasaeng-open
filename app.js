@@ -363,6 +363,10 @@ function renderSearchResults(query){
     const shop = String(p.shop || "ไม่ระบุร้าน");
     if(!allShops.includes(shop)){ allShops.push(shop); }
   });
+  (window.storesData || []).forEach(function(st){ // 🆕 ร้านที่ยังไม่มีเมนูก็ค้นเจอ
+    const nm = String(st && st.name || "").trim();
+    if(nm && !allShops.includes(nm)){ allShops.push(nm); }
+  });
   const matchedShops = allShops.filter(function(shop){
     return shop.toLowerCase().includes(q);
   });
@@ -691,6 +695,11 @@ function renderStoreHomeHtml(orderedShops){
     const shop = String(product.shop || "ไม่ระบุร้าน");
     if(!shops.includes(shop)){ shops.push(shop); }
   });
+  // 🆕 ร้านที่อนุมัติแล้วขึ้นในแอพทันที แม้ยังไม่มีเมนู (กันร้านเห็นว่าไม่ขึ้นแล้วสมัครซ้ำ)
+  (window.storesData || []).forEach(function(st){
+    const nm = String(st && st.name || "").trim();
+    if(nm && !shops.includes(nm)){ shops.push(nm); }
+  });
 
   let html = "";
 
@@ -938,6 +947,9 @@ function showProductsByShop(shopName, isRestore){
     }
   }
   html += '<div class="products-grid">';
+  if(!window.productsData.some(function(p){ return String(p.shop || "ไม่ระบุร้าน") === shopName; })){
+    html += '<div style="grid-column:1/-1;text-align:center;padding:28px 12px;border-radius:14px;background:#fff8e1;color:#7a5b00;font-size:16px;">🍳 ร้านนี้กำลังเตรียมเมนู<br>เร็วๆ นี้เจอกันนะครับ</div>';
+  }
 
   window.productsData.forEach(function(product, index){
     const shop = String(product.shop || "ไม่ระบุร้าน");
