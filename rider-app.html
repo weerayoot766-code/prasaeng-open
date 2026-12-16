@@ -156,6 +156,7 @@ button{font-family:inherit}
 
 <!-- ===== แอพหลัก ===== -->
 <div id="app" class="wrap hide">
+  <div id="verTag" style="position:fixed;top:6px;right:8px;z-index:60;font-size:11px;font-weight:700;color:#fff;background:rgba(0,0,0,.35);border-radius:10px;padding:2px 8px;pointer-events:none"></div>
   <div id="netbar" class="netbar hide">⚠️ เชื่อมต่อไม่ได้ กำลังลองใหม่...</div>
   <div class="top">
     <div class="rowh">
@@ -242,6 +243,7 @@ button{font-family:inherit}
 <div id="toast"></div>
 
 <script>
+const APP_VER = '2026.12.16-3';
 const API_URL = 'https://script.google.com/macros/s/AKfycbyrqSO6l5CNmj_BuyKv7XCCOI4eNHoxNvcxzcSdA7FP3eu1pJ7QuHpWwEhW0kcIH6o0/exec';
 const POLL_MS = 20000, PING_MS = 30000;
 
@@ -715,10 +717,13 @@ function installApp(){
   helpOpen('ติดตั้งบน Android', '<ol><li>กดปุ่ม <span class="ic">⋮</span> มุมขวาบนของ Chrome</li><li>เลือก <b>ติดตั้งแอป</b> หรือ <b>เพิ่มไปยังหน้าจอหลัก</b></li><li>กด <b>ติดตั้ง</b></li></ol>');
 }
 setTimeout(showInstallBar, 1200);
+document.addEventListener('DOMContentLoaded', function(){ var v = document.getElementById('verTag'); if(v) v.textContent = 'v' + APP_VER; });
+if(document.readyState !== 'loading'){ var _v = document.getElementById('verTag'); if(_v) _v.textContent = 'v' + APP_VER; }
 function meHtml(){
   let inst = isStandalone() ? '<div class="kv"><span>ติดตั้งแอพ</span><b>✅ ติดตั้งแล้ว</b></div>' : '<button class="btn w" onclick="installApp()">📲 ติดตั้งแอพไว้หน้าจอโฮม</button>';
   return '<div class="list"><div class="panel"><h3>👤 ' + esc(DATA.rider ? DATA.rider.name : '') + '</h3>' +
     '<div class="kv"><span>เบอร์โทร</span><b>' + esc(CR ? CR.phone : '') + '</b></div>' +
+    '<div class="kv"><span>เวอร์ชันแอพ</span><b>v' + APP_VER + '</b></div>' +
     '<div class="kv"><span>แชร์ตำแหน่งให้ลูกค้าเห็น (ตอนมีงาน)</span><b onclick="toggleShare()" style="cursor:pointer;color:var(--g5)">' + (shareOn ? '🟢 เปิด (แตะเพื่อปิด)' : '⚪ ปิด (แตะเพื่อเปิด)') + '</b></div>' +
     '<div class="kv"><span>ตำแหน่งของคุณ</span><b>' + (ME ? '✅ พบแล้ว' : '❌ ยังไม่ได้ (เปิด GPS/อนุญาต)') + '</b></div></div>' +
     '<div class="panel"><h3>🔔 เสียงเตือนงานใหม่</h3>' +
