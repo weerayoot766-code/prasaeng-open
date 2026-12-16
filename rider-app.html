@@ -800,9 +800,18 @@ async function declineJob(oid){
 }
 async function advanceJob(oid, step){
   if(BUSY[oid]) return; BUSY[oid] = 'adv'; render();
-  try { await call('riderAdvanceJob', { orderId: oid, step }); toast(step === 'buying' ? '🛒 เริ่มซื้อของแล้ว' : '🛵 ออกไปส่งแล้ว'); }
-  catch(e){ toast('❌ ' + e.message); }
-  delete BUSY[oid]; await refresh(false);
+  const jb = findJob(oid), pj = isP(jb);
+  const okTxt = step === 'buying' ? (pj ? '🚶 ออกไปรับของแล้ว' : '🛒 เริ่มซื้อของแล้ว') : '🛵 ออกไปส่งแล้ว';
+  let err = null;
+  try { await call('riderAdvanceJob', { orderId: oid, step }); toast(okTxt); if(jb){ jb.status = step === 'buying' ? 'กำลังซื้อ' : 'กำลังส่ง'; } }
+  catch(e){ err = e; }
+  delete BUSY[oid]; render(); await refresh(false);
+  if(err){
+    // เซิร์ฟเวอร์อาจบันทึกสำเร็จแล้วแต่ตอบกลับไม่ถึงมือถือ → เช็คสถานะจริงก่อนฟ้อง error
+    const now = findJob(oid);
+    if(now && ((step === 'buying' && (now.status === 'กำลังซื้อ' || now.status === 'กำลังส่ง')) || (step === 'delivering' && now.status === 'กำลังส่ง'))){ toast(okTxt); }
+    else { toast('❌ ' + (err.message || err) + ' (งาน ' + oid + ')'); const t = $('toast'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 9000); }
+  }
 }
 
 /* ---------- ถ่ายรูปยืนยันส่งของ ---------- */
