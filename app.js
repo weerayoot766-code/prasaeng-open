@@ -961,7 +961,7 @@ function showProductsByShop(shopName, isRestore){
     const description = String(product.description || "");
     const inStock = product.inStock !== false; // 🆕 ค่าเริ่มต้น = มีสินค้า
 
-    html += '<div class="product-card' + (inStock ? '' : ' out-of-stock') + '" data-cat="' + escapeHtml(sevenCatNorm_(product.category, product.shop)) + '" onclick="' + (inStock ? "openQtyModal(" + index + ")" : "") + '">';
+    html += '<div id="pcard-' + index + '" class="product-card' + (inStock ? '' : ' out-of-stock') + '" data-cat="' + escapeHtml(sevenCatNorm_(product.category, product.shop)) + '" onclick="' + (inStock ? "openQtyModal(" + index + ")" : "") + '">';
     if(image !== ""){
       html += '<img class="product-img" src="' + escapeHtml(imgUrl_(image, 420)) + '">';
     }
@@ -2629,9 +2629,66 @@ function enterMemberOrder(name, phone, address, memberLat, memberLng){
   }
 }
 
+/* 🎬 โฆษณาวิดีโอ: ใส่แถวในชีต Ads ได้เลย — คอลัมน์ imageUrl เป็นลิงก์ไฟล์ .mp4 / .webm (เช่น ads/ชื่อไฟล์.mp4) ไม่ต้องแก้โค้ด
+ *  ปกอัตโนมัติ = ชื่อเดียวกันนามสกุล .jpg · คอลัมน์ linkShopName ใช้เหมือนโฆษณารูป (ชื่อร้าน หรือลิงก์เว็บ) */
+function isVideoAd_(ad){ return /\.(mp4|webm)(\?.*)?$/i.test(String(ad && ad.imageUrl || "").trim()); }
+
+function renderVideoAd_(ad){
+  const box = document.getElementById("vidAd");
+  if(!box) return;
+  const src = String(ad.imageUrl).trim();
+  try {
+    const closedAt = Number(localStorage.getItem("pd_vidAdClosed:" + src) || 0);
+    if(closedAt && Date.now() - closedAt < 24 * 3600 * 1000){ box.style.display = "none"; return; } // กดปิดแล้ว พัก 24 ชั่วโมง
+  } catch(e){}
+  const poster = src.replace(/\.(mp4|webm)(\?.*)?$/i, ".jpg");
+  const hasLink = !!String(ad.linkShopName || "").trim();
+  box.innerHTML =
+    '<button type="button" class="va-x" aria-label="ปิดโฆษณา">✕</button>' +
+    '<div class="va-vid"><video muted loop playsinline preload="metadata" poster="' + escapeHtml(poster) + '" src="' + escapeHtml(src) + '"></video><span class="va-play">🔊 แตะดู</span></div>' +
+    '<div class="va-body"><span class="va-tag">โฆษณา</span>' +
+    '<div class="va-title">' + escapeHtml(ad.title || "ดูคลิปแนะนำสินค้า") + '</div>' +
+    '<div class="va-row"><button type="button" class="va-btn sec va-open">▶ ดูคลิป</button>' + (hasLink ? '<button type="button" class="va-btn va-go">ดูสินค้า</button>' : '') + '</div></div>';
+  box.style.display = "flex";
+
+  const vid = box.querySelector("video");
+  // เล่นเงียบอัตโนมัติเฉพาะตอนมองเห็น และไม่เล่นถ้าเปิดโหมดประหยัดเน็ต → ไม่กินเน็ต/แบตโดยไม่จำเป็น
+  const saveData = navigator.connection && navigator.connection.saveData;
+  if("IntersectionObserver" in window && !saveData){
+    new IntersectionObserver(function(es){
+      es.forEach(function(e){ if(e.isIntersecting){ vid.play().catch(function(){}); } else { vid.pause(); } });
+    }, { threshold: 0.5 }).observe(vid);
+  }
+  box.querySelector(".va-x").onclick = function(){
+    try { localStorage.setItem("pd_vidAdClosed:" + src, String(Date.now())); } catch(e){}
+    vid.pause(); box.style.display = "none";
+  };
+  const open = function(){ openVideoAdModal_(src, poster, hasLink ? ad.linkShopName : ""); };
+  box.querySelector(".va-vid").onclick = open;
+  box.querySelector(".va-open").onclick = open;
+  const go = box.querySelector(".va-go");
+  if(go){ go.onclick = function(){ adClickHandler(ad.linkShopName); }; }
+}
+
+function openVideoAdModal_(src, poster, link){
+  const m = document.createElement("div");
+  m.className = "va-modal";
+  m.innerHTML = '<button type="button" class="va-mx" aria-label="ปิด">✕</button><video controls autoplay playsinline poster="' + escapeHtml(poster) + '" src="' + escapeHtml(src) + '"></video>' +
+    (link ? '<button type="button" class="va-btn">ดูสินค้า</button>' : "");
+  const close = function(){ const v = m.querySelector("video"); try { v.pause(); } catch(e){} m.remove(); };
+  m.querySelector(".va-mx").onclick = close;
+  m.onclick = function(e){ if(e.target === m){ close(); } };
+  const b = m.querySelector(".va-btn");
+  if(b){ b.onclick = function(){ close(); adClickHandler(link); }; }
+  document.body.appendChild(m);
+}
+
 async function loadAdSlider(){
   try {
-    const ads = await apiGet('getActiveAds');
+    const allAds = await apiGet('getActiveAds') || [];
+    const vids = allAds.filter(isVideoAd_);
+    const ads = allAds.filter(function(a){ return !isVideoAd_(a); });
+    if(vids.length){ try { renderVideoAd_(vids[0]); } catch(e){} } // โฆษณาคลิปโชว์ 1 ชิ้นบนหน้าแรก
     // 🆕 โชว์โฆษณาชุดเดียวกัน ทั้งหน้าแรก และด้านบนหน้า "สั่งของ" (ยิง API แค่ครั้งเดียว ไม่เพิ่มโหลด)
     renderAdSlider(ads || [], "adTrack");
     renderAdSlider(ads || [], "adTrackOrder");
@@ -2652,7 +2709,37 @@ function adClickHandler(linkShopName){
     if(!w){ window.location.href = u; } // เบราว์เซอร์ในแอพ (เช่น LINE) / แอพที่ติดตั้งบนหน้าจอ บางตัวบล็อกแท็บใหม่ → ไปในหน้าเดิมแทน
     return;
   }
+  // 🆕 ลิงก์ตรงถึงสินค้า: ใส่ในชีต Ads ช่อง linkShopName เป็น  ชื่อร้าน|ชื่อสินค้า  (ชื่อสินค้าใส่แค่บางส่วนก็ได้ ไม่สนตัวพิมพ์เล็ก/ใหญ่)
+  if(String(linkShopName || "").indexOf("|") > 0){
+    const parts = String(linkShopName).split("|");
+    goToProductFromAd(parts[0].trim(), parts.slice(1).join("|").trim());
+    return;
+  }
   if(linkShopName){ goToShopFromAd(linkShopName); }
+}
+
+function goToProductFromAd(shopName, productKey){
+  goToShopFromAd(shopName);
+  const key = String(productKey || "").toLowerCase();
+  if(!key){ return; }
+  const list = window.productsData || [];
+  let idx = -1;
+  for(let i = 0; i < list.length && idx < 0; i++){
+    if(String(list[i].shop || "") === shopName && String(list[i].name || "").toLowerCase() === key){ idx = i; }
+  }
+  for(let i = 0; i < list.length && idx < 0; i++){
+    if(String(list[i].shop || "") === shopName && String(list[i].name || "").toLowerCase().indexOf(key) >= 0){ idx = i; }
+  }
+  if(idx < 0){ return; } // ไม่เจอสินค้า → อยู่ที่หน้าร้านตามปกติ
+  setTimeout(function(){
+    const card = document.getElementById("pcard-" + idx);
+    if(card){
+      card.scrollIntoView({ behavior: "smooth", block: "center" });
+      card.classList.add("product-spot");
+      setTimeout(function(){ card.classList.remove("product-spot"); }, 3500);
+    }
+    if(list[idx].inStock !== false && shopCanOrderNow_(shopName).canOrder){ setTimeout(function(){ openQtyModal(idx); }, 450); }
+  }, 120);
 }
 
 function renderAdSlider(ads, trackId){
