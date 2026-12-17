@@ -2649,7 +2649,8 @@ function renderVideoAd_(ad){
     '<div class="va-body"><span class="va-tag">โฆษณา</span>' +
     '<div class="va-title">' + escapeHtml(ad.title || "ดูคลิปแนะนำสินค้า") + '</div>' +
     (ad.badge ? '<div class="va-badge">' + escapeHtml(ad.badge) + '</div>' : '') +
-    '<div class="va-row"><button type="button" class="va-btn sec va-open">▶ ดูคลิป</button>' + (hasLink ? '<button type="button" class="va-btn va-go">' + escapeHtml(ad.cta || "ดูสินค้า") + '</button>' : '') + '</div></div>';
+    '<div class="va-row"><button type="button" class="va-btn sec va-open' + (ad.img ? ' va-icon' : '') + '">' + (ad.img ? '▶' : '▶ ดูคลิป') + '</button>' + (hasLink ? '<button type="button" class="va-btn va-go">' + escapeHtml(ad.cta || "ดูสินค้า") + '</button>' : '') +
+      (ad.img ? '<img class="va-prod" alt="สินค้า" loading="lazy" src="' + escapeHtml(String(ad.img).trim()) + '">' : '') + '</div></div>';
   box.style.display = "flex";
 
   const vid = box.querySelector("video");
@@ -2668,6 +2669,11 @@ function renderVideoAd_(ad){
   const open = function(){ openVideoAdModal_(src, poster, hasLink ? ad.linkShopName : "", ad.cta); };
   box.querySelector(".va-vid").onclick = open;
   box.querySelector(".va-open").onclick = open;
+  const prodImg = box.querySelector(".va-prod");
+  if(prodImg){
+    prodImg.addEventListener("error", function(){ prodImg.style.display = "none"; });
+    prodImg.onclick = function(){ if(hasLink){ adClickHandler(ad.linkShopName); } else { open(); } };
+  }
   const go = box.querySelector(".va-go");
   if(go){ go.onclick = function(){ adClickHandler(ad.linkShopName); }; }
 }
