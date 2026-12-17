@@ -2652,6 +2652,7 @@ function renderVideoAd_(ad){
   box.style.display = "flex";
 
   const vid = box.querySelector("video");
+  vid.addEventListener("error", function(){ box.style.display = "none"; }); // ไฟล์คลิปโหลดไม่ได้ → ซ่อนการ์ด ไม่โชว์กล่องว่าง
   // เล่นเงียบอัตโนมัติเฉพาะตอนมองเห็น และไม่เล่นถ้าเปิดโหมดประหยัดเน็ต → ไม่กินเน็ต/แบตโดยไม่จำเป็น
   const saveData = navigator.connection && navigator.connection.saveData;
   if("IntersectionObserver" in window && !saveData){
