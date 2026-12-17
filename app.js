@@ -2638,7 +2638,7 @@ function renderVideoAd_(ad){
   if(!box) return;
   const src = String(ad.imageUrl).trim();
   try {
-    const closedAt = Number(localStorage.getItem("pd_vidAdClosed:" + src) || 0);
+    const closedAt = Number(localStorage.getItem("pd_vidAdClosedAll") || 0);
     if(closedAt && Date.now() - closedAt < 24 * 3600 * 1000){ box.style.display = "none"; return; } // กดปิดแล้ว พัก 24 ชั่วโมง
   } catch(e){}
   const poster = src.replace(/\.(mp4|webm)(\?.*)?$/i, ".jpg");
@@ -2648,7 +2648,8 @@ function renderVideoAd_(ad){
     '<div class="va-vid"><video muted loop playsinline preload="metadata" poster="' + escapeHtml(poster) + '" src="' + escapeHtml(src) + '"></video><span class="va-play">🔊 แตะดู</span></div>' +
     '<div class="va-body"><span class="va-tag">โฆษณา</span>' +
     '<div class="va-title">' + escapeHtml(ad.title || "ดูคลิปแนะนำสินค้า") + '</div>' +
-    '<div class="va-row"><button type="button" class="va-btn sec va-open">▶ ดูคลิป</button>' + (hasLink ? '<button type="button" class="va-btn va-go">ดูสินค้า</button>' : '') + '</div></div>';
+    (ad.badge ? '<div class="va-badge">' + escapeHtml(ad.badge) + '</div>' : '') +
+    '<div class="va-row"><button type="button" class="va-btn sec va-open">▶ ดูคลิป</button>' + (hasLink ? '<button type="button" class="va-btn va-go">' + escapeHtml(ad.cta || "ดูสินค้า") + '</button>' : '') + '</div></div>';
   box.style.display = "flex";
 
   const vid = box.querySelector("video");
@@ -2661,21 +2662,21 @@ function renderVideoAd_(ad){
     }, { threshold: 0.5 }).observe(vid);
   }
   box.querySelector(".va-x").onclick = function(){
-    try { localStorage.setItem("pd_vidAdClosed:" + src, String(Date.now())); } catch(e){}
+    try { localStorage.setItem("pd_vidAdClosedAll", String(Date.now())); } catch(e){}
     vid.pause(); box.style.display = "none";
   };
-  const open = function(){ openVideoAdModal_(src, poster, hasLink ? ad.linkShopName : ""); };
+  const open = function(){ openVideoAdModal_(src, poster, hasLink ? ad.linkShopName : "", ad.cta); };
   box.querySelector(".va-vid").onclick = open;
   box.querySelector(".va-open").onclick = open;
   const go = box.querySelector(".va-go");
   if(go){ go.onclick = function(){ adClickHandler(ad.linkShopName); }; }
 }
 
-function openVideoAdModal_(src, poster, link){
+function openVideoAdModal_(src, poster, link, cta){
   const m = document.createElement("div");
   m.className = "va-modal";
   m.innerHTML = '<button type="button" class="va-mx" aria-label="ปิด">✕</button><video controls autoplay playsinline poster="' + escapeHtml(poster) + '" src="' + escapeHtml(src) + '"></video>' +
-    (link ? '<button type="button" class="va-btn">ดูสินค้า</button>' : "");
+    (link ? '<button type="button" class="va-btn">' + escapeHtml(cta || "ดูสินค้า") + '</button>' : "");
   const close = function(){ const v = m.querySelector("video"); try { v.pause(); } catch(e){} m.remove(); };
   m.querySelector(".va-mx").onclick = close;
   m.onclick = function(e){ if(e.target === m){ close(); } };
@@ -2689,7 +2690,7 @@ async function loadAdSlider(){
     const allAds = await apiGet('getActiveAds') || [];
     const vids = allAds.filter(isVideoAd_);
     const ads = allAds.filter(function(a){ return !isVideoAd_(a); });
-    if(vids.length){ try { renderVideoAd_(vids[0]); } catch(e){} } // โฆษณาคลิปโชว์ 1 ชิ้นบนหน้าแรก
+    if(vids.length){ try { renderVideoAd_(vids[Math.floor(Math.random() * vids.length)]); } catch(e){} } // โฆษณาคลิปโชว์ทีละ 1 ชิ้น สุ่มหมุนเวียนทุกครั้งที่เปิดแอพ (ทุกร้านได้โชว์เท่าๆ กัน)
     // 🆕 โชว์โฆษณาชุดเดียวกัน ทั้งหน้าแรก และด้านบนหน้า "สั่งของ" (ยิง API แค่ครั้งเดียว ไม่เพิ่มโหลด)
     renderAdSlider(ads || [], "adTrack");
     renderAdSlider(ads || [], "adTrackOrder");
